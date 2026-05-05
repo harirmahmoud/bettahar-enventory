@@ -1,0 +1,49 @@
+# 1. Updated to PHP 8.3 to match your composer.lock requirements
+FROM --platform=linux/amd64 php:8.3-cli
+
+WORKDIR /var/www
+
+# 2. Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
+    zip \
+    unzip \
+    libpq-dev \
+    libsqlite3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-install pdo pdo_pgsql pdo_sqlite
+
+# 3. Get Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# 4. Optimization: Copy only composer files first 
+# This allows Docker to cache your dependencies layer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader
+
+# 5. Copy the rest of the application
+COPY . .
+
+# 6. Finish composer installation (triggers scripts and autoloader)
+RUN composer install --no-dev --optimize-autoloader
+
+# 7. Environment setup
+RUN cp .env.example .env || true
+RUN php artisan key:generate
+
+RUN php artisan migrate
+RUN php artisan db:seed
+
+# Note: Running migrations and seeds during build is generally discouraged 
+# because the database isn't usually available yet. 
+# It is better to do this in an entrypoint script or manually after deployment.
+
+EXPOSE 8000
+
+# 8. Fixed Syntax: Removed the trailing period after 8000
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]

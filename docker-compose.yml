@@ -1,0 +1,28 @@
+services:
+
+  backend:
+      platform: linux/amd64
+      build:
+        context: ./backend/
+        dockerfile: dockerfile
+      restart: unless-stopped
+      container_name: "b-backend"
+      ports:
+        - '8000:8000'
+      environment:
+        DB_CONNECTION: pgsql
+        DB_HOST: db
+        DB_PORT: 5432
+        DB_DATABASE: app
+        DB_USERNAME: app
+        DB_PASSWORD: amine
+      networks:
+        - app-network
+      
+
+    
+networks:
+  app-network:
+      driver: bridge
+volumes:
+  dbdata:
